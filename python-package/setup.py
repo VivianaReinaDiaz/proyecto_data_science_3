@@ -1,17 +1,26 @@
+# sql_execution.py
 from pathlib import Path
-from setuptools import setup, find_packages
+import sqlite3
+import pandas as pd
+from functools import wraps
 
-cwd = Path(__file__).resolve().parent
-requirements = (cwd / 'employee_events' / 'requirements.txt').read_text().split('\n')
+ROOT = Path(__file__).resolve().parents[1]
+DB_PATH = ROOT / "employee_events" / "employee_events.db"
 
-setup_args = dict(
-    name='employee_events',
-    version='0.0',
-    description='SQL Query API',
-    packages=find_packages(),
-    package_data={'': ['employee_events.db', 'requirements.txt']},
-    install_requirements=requirements,
-    )
+def with_db(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        conn = sqlite3.connect(DB_PATH)
+        try:
+            ret = func(*args, **kwargs)
+            if isinstance(ret, tuple):
+                sql, params = ret
+                df = pd.read_sql_query(sql, conn, params=params)
+            else:
+                sql = ret
+                df = pd.read_sql_query(sql, conn)
+            return df
+        finally:
+            conn.close()
+    return wrapper
 
-if __name__ == "__main__":
-    setup(**setup_args)
